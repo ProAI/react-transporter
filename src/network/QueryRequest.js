@@ -24,6 +24,9 @@ export default class QueryRequest {
 
   aborted = false;
 
+  // Whether the query does not run on the server (see ssr option).
+  skipped = false;
+
   mounted = false;
 
   interval = null;
@@ -41,7 +44,10 @@ export default class QueryRequest {
   }
 
   handleRequest = () => {
-    const cachedResponse = this.client.cache[this.options.name];
+    // The cache holds the data extracted on the server (hydration). It is keyed
+    // by query name only, so it is not used on the server itself, where queries
+    // with the same name but other variables can run.
+    const cachedResponse = !isServer && this.client.cache[this.options.name];
 
     if (cachedResponse) {
       this.resource = new SyncResource(cachedResponse);
@@ -52,9 +58,10 @@ export default class QueryRequest {
     } else {
       this.loading = true;
 
-      // Do not start a request on server if SSR is disabled.
-      if (isServer && !this.client.ssr) {
-        this.resource = new ProxyResource();
+      // Do not start a request on server if SSR is disabled for this query.
+      if (isServer && !this.client.runsOnServer(this.ast)) {
+        this.skipped = true;
+        this.resource = new ProxyResource(this.options.name);
       } else {
         this.resource = new Resource(() =>
           createRequest(this.client, this.ast, this.options.variables),
@@ -64,11 +71,6 @@ export default class QueryRequest {
         this.resource.promise.then(
           (res) => {
             this.loading = false;
-
-            // Store response on server side for hydration.
-            if (isServer) {
-              this.client.cache[this.options.name] = res;
-            }
 
             this.handleResponse(res);
           },

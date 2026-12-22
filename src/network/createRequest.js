@@ -2,7 +2,9 @@ import GraphQLError from '../errors/GraphQLError';
 
 export default function createRequest(client, ast, variables) {
   const request = client
-    .request(ast.loc.source.body, variables)
+    // The document is passed, too, e.g. to send some operations to another
+    // endpoint depending on their directives.
+    .request(ast.loc.source.body, variables, ast)
     .then((data) => {
       if (data.errors) {
         const node = ast.definitions.find(

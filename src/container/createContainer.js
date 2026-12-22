@@ -6,7 +6,6 @@ import React, {
   createElement,
 } from 'react';
 import TransporterContext from '../TransporterContext';
-import { isServer } from '../constants';
 import createContainerHandler from './createContainerHandler';
 import createComponentResolver from './createComponentResolver';
 import ErrorBoundary from './ErrorBoundary';
@@ -23,7 +22,12 @@ export default function createContainer(config) {
     options.renderer,
   );
 
-  const ContainerHandler = createContainerHandler(componentResolver, options);
+  const name = component.displayName || component.name;
+
+  const ContainerHandler = createContainerHandler(componentResolver, {
+    ...options,
+    name,
+  });
 
   function Container(props) {
     const { client, store: parentStore } = useContext(TransporterContext);
@@ -49,16 +53,15 @@ export default function createContainer(config) {
 
     const handler = <ContainerHandler {...props} />;
 
-    const container =
-      options.syncMode || (isServer && !client.ssr) ? (
-        handler
-      ) : (
-        <React.Suspense
-          fallback={options.loading && createElement(options.loading)}
-        >
-          {handler}
-        </React.Suspense>
-      );
+    const container = options.syncMode ? (
+      handler
+    ) : (
+      <React.Suspense
+        fallback={options.loading && createElement(options.loading, props)}
+      >
+        {handler}
+      </React.Suspense>
+    );
 
     return (
       <TransporterContext.Provider value={value}>
@@ -67,6 +70,7 @@ export default function createContainer(config) {
         ) : (
           <ErrorBoundary
             fallbackRender={options.error}
+            fallbackProps={props}
             onReset={() => {
               componentResolver.resetOnError();
               storeRef.current.resetAborted();
@@ -79,7 +83,6 @@ export default function createContainer(config) {
     );
   }
 
-  const name = component.displayName || component.name;
   Container.displayName = name ? `Container(${name})` : 'Container';
 
   return Container;

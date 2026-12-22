@@ -1,4 +1,5 @@
 import GraphDataSet from './network/GraphDataSet';
+import getQueryName from './getQueryName';
 import { TYPENAME, ID } from './constants';
 
 export default class Store {
@@ -29,15 +30,11 @@ export default class Store {
     this.graphDataByRequest = new Map();
   }
 
-  preload = (ast, options = {}) => {
-    const name =
-      options.name ||
-      ast.definitions.find((def) => def.kind === 'OperationDefinition')?.name
-        .value;
-
-    if (!name) {
-      throw new Error('No query name found.');
-    }
+  // Internal: adds the request of a query to the store (or keeps the existing
+  // one) and returns its name. Takes over the request if transporter.run() has
+  // already started it.
+  addRequest = (ast, options = {}) => {
+    const name = getQueryName(ast, options);
 
     let request = this.requests.get(name);
 
@@ -64,9 +61,20 @@ export default class Store {
       throw new Error('load() cannot be called in sync mode.');
     }
 
-    const name = this.preload(ast, options);
+    const name = this.addRequest(ast, options);
     return this.select(name);
   };
+
+  // Adds a query description (see preload()) to the store without waiting for
+  // it, so that child stores can select it. Takes over the request if
+  // transporter.run() has already started it. Can be called in sync mode.
+  register = ({ query, variables }) => {
+    this.addRequest(query, { variables });
+  };
+
+  // Reads a query description (see preload()). Takes over the request if
+  // transporter.run() has already started it.
+  read = ({ query, variables }) => this.load(query, { variables });
 
   getRequest = (name) => {
     let request = this.requests.get(name);
@@ -107,7 +115,10 @@ export default class Store {
 
   waitForAll = () => {
     this.requests.forEach((request) => {
-      request.read();
+      // Queries that do not run on the server are never loaded there.
+      if (!request.skipped) {
+        request.read();
+      }
     });
 
     if (this.parentStore) {

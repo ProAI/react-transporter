@@ -1,5 +1,6 @@
 import React, { createElement } from 'react';
 import TransporterContext from '../TransporterContext';
+import getErrorProps from './getErrorProps';
 
 /* eslint-disable react/prop-types */
 class ErrorBoundary extends React.Component {
@@ -14,18 +15,18 @@ class ErrorBoundary extends React.Component {
 
   render() {
     const { error } = this.state;
-    const { fallbackRender, onReset, children } = this.props;
+    const { fallbackRender, fallbackProps, onReset, children } = this.props;
 
     if (error) {
       return (
         fallbackRender &&
-        createElement(fallbackRender, {
-          error,
-          reset: () => {
+        createElement(
+          fallbackRender,
+          getErrorProps(fallbackProps, error, () => {
             onReset();
             this.setState({ error: null });
-          },
-        })
+          }),
+        )
       );
     }
 
