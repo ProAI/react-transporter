@@ -60,7 +60,7 @@ export default class QueryCache {
         // data is data from previous update (or original data) + data of update
         const { length } = updates;
         const prevData = length > 0 ? updates[length - 1].cache : this.original;
-        updatedData = prevData.merge(data);
+        updatedData = prevData.merge(update.data);
 
         updates.push({
           ...update,

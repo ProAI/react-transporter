@@ -43,7 +43,7 @@ export default class Store {
       this.requests.delete(name);
       this.graphDataByRequest.delete(request);
 
-      request.unmount();
+      request.unmount(this);
       request = null;
     }
 
@@ -51,6 +51,12 @@ export default class Store {
     if (!request) {
       request = this.executeQuery(ast, { ...options, name });
       this.requests.set(name, request);
+
+      // A store that is already mounted mounts its new requests directly,
+      // e.g. if variables have changed.
+      if (this.mounted) {
+        request.mount(this);
+      }
     }
 
     return name;
@@ -216,7 +222,7 @@ export default class Store {
         this.requests.delete(name);
         this.graphDataByRequest.delete(request);
 
-        request.unmount();
+        request.unmount(this);
       }
     });
 
@@ -232,7 +238,7 @@ export default class Store {
   reset = (root = true) => {
     // Unmount requests.
     this.requests.forEach((request) => {
-      request.unmount();
+      request.unmount(this);
     });
 
     this.requests = new Map();
@@ -264,7 +270,7 @@ export default class Store {
 
     // Mount requests.
     this.requests.forEach((request) => {
-      request.mount();
+      request.mount(this);
     });
   };
 
@@ -276,7 +282,7 @@ export default class Store {
 
     // Unmount requests.
     this.requests.forEach((request) => {
-      request.unmount();
+      request.unmount(this);
     });
   };
 }

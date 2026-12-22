@@ -1,16 +1,23 @@
 import { useContext, useState, useRef, useEffect } from 'react';
 import TransporterContext from './TransporterContext';
+import QueryRequest from './network/QueryRequest';
 
 const PENDING = 'pending';
 const FULFILLED = 'fulfilled';
 const REJECTED = 'rejected';
 
-const getLatestInstance = ({ current: instances }) => {
-  if (instances.length === 0) {
-    return null;
+// A dispatched query with a refetchInterval refetches while the component is
+// mounted, until the next query is dispatched.
+const startPolling = (instance) => {
+  if (instance instanceof QueryRequest) {
+    instance.startInterval();
   }
+};
 
-  return instances[instances.length - 1];
+const stopPolling = (instance) => {
+  if (instance instanceof QueryRequest) {
+    instance.stopInterval();
+  }
 };
 
 export default function useDispatcher() {
@@ -28,13 +35,18 @@ export default function useDispatcher() {
   });
 
   const mounted = useRef(false);
-  const instances = useRef([]);
+  const latestInstance = useRef(null);
 
   useEffect(() => {
     mounted.current = true;
 
+    // React can clean up effects and set them up again, e.g. in StrictMode.
+    startPolling(latestInstance.current);
+
     return () => {
       mounted.current = false;
+
+      stopPolling(latestInstance.current);
     };
   }, []);
 
@@ -43,9 +55,7 @@ export default function useDispatcher() {
       return;
     }
 
-    const latestInstance = getLatestInstance(instances);
-
-    if (latestInstance !== instance) {
+    if (latestInstance.current !== instance) {
       return;
     }
 
@@ -75,7 +85,12 @@ export default function useDispatcher() {
         ? context.client.query(ast, options)
         : context.client.mutate(ast, options);
 
-    instances.current.push(instance);
+    stopPolling(latestInstance.current);
+    latestInstance.current = instance;
+
+    if (mounted.current) {
+      startPolling(instance);
+    }
 
     updateState(instance);
 

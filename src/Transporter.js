@@ -2,6 +2,7 @@ import QueryRequest from './network/QueryRequest';
 import MutationRequest from './network/MutationRequest';
 import Store from './Store';
 import getQueryName from './getQueryName';
+import getRequestKey from './getRequestKey';
 
 /* eslint-disable arrow-body-style */
 export default class Transporter {
@@ -19,9 +20,12 @@ export default class Transporter {
 
   onSkip;
 
+  // Requests that have loaded and are in use. Their data is updated by other
+  // requests and mutations. There can be several requests with the same key.
   queries;
 
-  // Requests started by run() that no store has taken over yet, by name.
+  // Requests started by run() that no store has taken over yet, by request key
+  // (see getRequestKey()).
   preloaded;
 
   constructor({
@@ -41,7 +45,7 @@ export default class Transporter {
     this.ssr = ssr;
     this.onSkip = onSkip;
 
-    this.queries = new Map();
+    this.queries = new Set();
     this.preloaded = new Map();
   }
 
@@ -62,22 +66,28 @@ export default class Transporter {
   run = (descriptions) => {
     const promises = descriptions.map(({ query, variables }) => {
       const name = getQueryName(query);
+      const key = getRequestKey(name, variables);
 
-      const loaded = this.queries.get(name);
+      let request = this.preloaded.get(key);
 
-      if (loaded && !loaded.isAborted() && loaded.isEqual(query, variables)) {
-        return null;
-      }
+      if (!request || request.isAborted() || request.ast !== query) {
+        // Release a request that has been replaced.
+        if (request) {
+          request.unmount();
+        }
 
-      let request = this.preloaded.get(name);
+        // Data that has already been loaded is not loaded again: the request
+        // starts with a copy of it.
+        const loaded = this.findLoaded(query, key);
 
-      if (
-        !request ||
-        request.isAborted() ||
-        !request.isEqual(query, variables)
-      ) {
-        request = new QueryRequest(this, query, { name, variables }, true);
-        this.preloaded.set(name, request);
+        request = new QueryRequest(
+          this,
+          query,
+          { name, variables },
+          true,
+          loaded ? loaded.cache.data.extract() : null,
+        );
+        this.preloaded.set(key, request);
       }
 
       if (request.skipped || !request.resource.promise) {
@@ -90,26 +100,38 @@ export default class Transporter {
     return Promise.all(promises).then(() => undefined);
   };
 
-  createStoreQuery = (ast, options) => {
-    // Take over a request started by run().
-    const preloaded = this.preloaded.get(options.name);
+  // Finds a request that has loaded the data of a query. Data with optimistic
+  // updates is not used, because they are not part of a copy of the data.
+  findLoaded = (ast, key) => {
+    return Array.from(this.queries).find(
+      (query) =>
+        query.key === key &&
+        query.ast === ast &&
+        !query.isAborted() &&
+        !query.cache.updates.some((update) => update.optimistic),
+    );
+  };
 
-    if (
-      preloaded &&
-      !preloaded.isAborted() &&
-      preloaded.isEqual(ast, options.variables)
-    ) {
-      this.preloaded.delete(options.name);
+  createStoreQuery = (ast, options) => {
+    const key = getRequestKey(options.name, options.variables);
+
+    // Take over a request started by run().
+    const preloaded = this.preloaded.get(key);
+
+    if (preloaded && !preloaded.isAborted() && preloaded.ast === ast) {
+      this.preloaded.delete(key);
 
       return preloaded;
     }
 
-    const query = this.queries.get(options.name);
-
     // It might happen that a rerender occurs while initializing. In this case
     // we do not want to create a new query request and return the already
     // existing query request.
-    if (query && !query.mounted && query.isEqual(ast, options.variables)) {
+    const query = Array.from(this.queries).find(
+      (q) => q.key === key && q.ast === ast && !q.mounted && !q.isAborted(),
+    );
+
+    if (query) {
       return query;
     }
 
@@ -130,15 +152,17 @@ export default class Transporter {
 
   reset = () => {
     this.rootStore.reset();
-    this.queries = new Map();
+    this.queries = new Set();
     this.preloaded = new Map();
   };
 
+  // Extracts the loaded data by request key, to pass it as cache to the
+  // client (hydration).
   extract = () => {
     const data = {};
 
-    this.queries.forEach((query, key) => {
-      data[key] = query.cache.data.extract();
+    this.queries.forEach((query) => {
+      data[query.key] = query.cache.data.extract();
     });
 
     return data;
