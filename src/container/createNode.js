@@ -8,19 +8,16 @@ class NodeStore {
     this.store = store;
   }
 
-  // eslint-disable-next-line class-methods-use-this
   register = () => {
     throw new Error(
       'register() cannot be called on a node, only on a container.',
     );
   };
 
-  // eslint-disable-next-line class-methods-use-this
   load = () => {
     throw new Error('load() cannot be called on a node, only on a container.');
   };
 
-  // eslint-disable-next-line class-methods-use-this
   read = () => {
     throw new Error('read() cannot be called on a node, only on a container.');
   };
@@ -62,6 +59,7 @@ export default function createNode(config) {
       if (error instanceof Promise) {
         throw new Error(
           'React Transporter Node: Query requested before loaded. Wrap node into another container.',
+          { cause: rawError },
         );
       }
 

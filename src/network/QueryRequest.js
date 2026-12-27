@@ -6,8 +6,8 @@ import { isServer, FULFILLED } from '../constants';
 import SyncResource from '../resources/SyncResource';
 import ProxyResource from '../resources/ProxyResource';
 import Resource from '../resources/Resource';
+import QuerySkippedError from '../errors/QuerySkippedError';
 
-/* eslint-disable arrow-body-style */
 export default class QueryRequest {
   client;
 
@@ -37,7 +37,10 @@ export default class QueryRequest {
   // <Activity> is hidden and shown again, so a request can be mounted again.
   unmounted = false;
 
-  // Whether the query does not run on the server (see ssr option).
+  // Whether the query does not run on the server (see ssr option). On the
+  // client a query that the server has skipped is read as on the server until
+  // it has loaded, so that hydration renders the same loading components as the
+  // server instead of suspending.
   skipped = false;
 
   mounted = false;
@@ -94,7 +97,17 @@ export default class QueryRequest {
       if (isServer && !this.client.runsOnServer(this.ast)) {
         this.skipped = true;
         this.resource = new ProxyResource(this.options.name);
+
+        // Tells the client that the server has rendered without the data (see
+        // extract()).
+        if (this.key) {
+          this.client.skippedKeys.add(this.key);
+        }
       } else {
+        // The server has skipped the query, if the cache has null for it.
+        this.skipped =
+          !isServer && !!this.key && this.client.cache[this.key] === null;
+
         this.resource = new Resource(() =>
           createRequest(this.client, this.ast, this.options.variables),
         );
@@ -103,12 +116,22 @@ export default class QueryRequest {
         this.resource.promise.then(
           (res) => {
             this.loading = false;
+            this.endSkip();
 
             this.handleResponse(res);
           },
           () => {
+            const wasSkipped = this.skipped;
+
             this.loading = false;
+            this.endSkip();
             this.fail();
+
+            // The containers that rendered their loading component instead
+            // render the error.
+            if (wasSkipped) {
+              this.client.refresh();
+            }
           },
         );
       }
@@ -180,6 +203,18 @@ export default class QueryRequest {
     );
   };
 
+  // Ends reading a query that the server has skipped as on the server.
+  endSkip = () => {
+    if (!this.skipped) {
+      return;
+    }
+
+    this.skipped = false;
+
+    // Requests that start later run as usual.
+    delete this.client.cache[this.key];
+  };
+
   fail = () => {
     this.aborted = true;
     this.failed = true;
@@ -225,6 +260,12 @@ export default class QueryRequest {
   };
 
   read = () => {
+    // A query that does not run on the server (or that the server has skipped,
+    // during hydration): the container renders its loading component.
+    if (this.skipped) {
+      throw new QuerySkippedError(this.options.name);
+    }
+
     this.resource.read();
   };
 
@@ -299,4 +340,3 @@ export default class QueryRequest {
     this.client.queries.delete(this);
   };
 }
-/* eslint-enable */

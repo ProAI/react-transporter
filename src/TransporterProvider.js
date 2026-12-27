@@ -1,7 +1,6 @@
 import React, { useMemo, useSyncExternalStore } from 'react';
 import TransporterContext from './TransporterContext';
 
-/* eslint-disable react/prop-types */
 function TransporterProvider({ children, client }) {
   if (!client) {
     throw new Error(
@@ -11,7 +10,10 @@ function TransporterProvider({ children, client }) {
 
   const store = client.rootStore;
 
-  useSyncExternalStore(store.subscribe, store.getSnapshot, () => null);
+  // The server snapshot is the same as the client snapshot. With a different one,
+  // React re-renders synchronously right after hydration, and a Suspense
+  // boundary below that is still hydrating switches to its fallback.
+  useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 
   const value = useMemo(() => ({ client, store }), [client, store]);
 
@@ -21,6 +23,5 @@ function TransporterProvider({ children, client }) {
     </TransporterContext.Provider>
   );
 }
-/* eslint-enable */
 
 export default TransporterProvider;

@@ -5,9 +5,8 @@ import { isServer, isWeb } from '../constants';
 const isLoaded = (ctor) => {
   const key = ctor.resolve();
 
-  // eslint-disable-next-line no-underscore-dangle, camelcase
   if (typeof __webpack_modules__ !== 'undefined') {
-    // eslint-disable-next-line no-underscore-dangle, camelcase, no-undef
+    // eslint-disable-next-line no-undef
     return !!__webpack_modules__[key];
   }
 
@@ -15,14 +14,11 @@ const isLoaded = (ctor) => {
 };
 
 const resolveDefaultImport = (module) =>
-  // eslint-disable-next-line no-underscore-dangle
   module.__esModule ? module.default : module.default || module;
 
 export default function resolveComponent(component) {
   // Handle React lazy and driveline/lazy
-  // eslint-disable-next-line no-underscore-dangle
   if (component.payload && component.payload._result) {
-    // eslint-disable-next-line no-underscore-dangle
     const ctor = component.payload._result;
 
     // React lazy or driveline/lazy without Babel transformation.

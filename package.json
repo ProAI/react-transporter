@@ -18,6 +18,7 @@
   "scripts": {
     "build": "packsy build",
     "dev": "packsy dev",
+    "prepare": "husky",
     "test": "jest",
     "prepublishOnly": "packsy validate && packsy build"
   },
@@ -26,15 +27,24 @@
   ],
   "devDependencies": {
     "babel-jest": "30.5.2",
-    "graphql": "16.6.0",
-    "graphql-tag": "2.12.6",
+    "eslint": "10.17.0",
+    "graphql": "17.1.0",
+    "graphql-tag": "2.13.0",
     "jest": "30.5.2",
-    "packsy": "0.2.5",
-    "react": "19.2.3"
+    "packsy": "0.3.0",
+    "react": "19.3.1"
   },
   "peerDependencies": {
     "graphql": ">=14",
     "react": ">=18"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    }
   },
   "jest": {
     "testEnvironment": "node",
@@ -63,11 +73,6 @@
     },
     "moduleNameMapper": {
       "^react-native$": "<rootDir>/test/stubs/react-native.js"
-    }
-  },
-  "husky": {
-    "hooks": {
-      "pre-commit": "packsy pre-commit"
     }
   },
   "engines": {

@@ -1,6 +1,5 @@
 import { FULFILLED } from '../constants';
 
-/* eslint-disable arrow-body-style */
 class SyncResource {
   status = FULFILLED;
 
@@ -14,6 +13,5 @@ class SyncResource {
     return this.response;
   };
 }
-/* eslint-enable */
 
 export default SyncResource;

@@ -6,7 +6,7 @@ import ValueError from '../errors/ValueError';
 const getKey = (field, variables, ignoreArgs) => {
   const name = field.name.value;
 
-  if (field.arguments.length === 0 || ignoreArgs) {
+  if (!field.arguments?.length || ignoreArgs) {
     return name;
   }
 
@@ -37,7 +37,6 @@ const handleSelectionSet = (
 
       const resultKey = keyWithArgs ? key : selection.name.value;
 
-      // eslint-disable-next-line no-use-before-define
       result[resultKey] = buildNode(
         selection.selectionSet,
         value[key],
@@ -63,6 +62,7 @@ const handleSelectionSet = (
 
         throw new Error(
           `Inline fragment "${selection.typeCondition.name.value}" has an undefined value and has been skipped.`,
+          { cause: err },
         );
       }
     }
@@ -101,6 +101,7 @@ const handleSelectionSet = (
 
           throw new Error(
             `Fragment "${fragmentAst.name.value}" at [${errPath}]: ${err.message}`,
+            { cause: err },
           );
         }
 
@@ -122,13 +123,11 @@ const buildNode = (selectionSet, value, context, path) => {
   // Handle array of values
   if (Array.isArray(value)) {
     return value.map((v, k) =>
-      // eslint-disable-next-line no-use-before-define
       handleValue(selectionSet, v, context, [...path, k]),
     );
   }
 
   // Handle value
-  // eslint-disable-next-line no-use-before-define
   return handleValue(selectionSet, value, context, path);
 };
 
@@ -208,6 +207,7 @@ export default function traverseAST(
 
       throw new Error(
         `Query "${queryAst.name.value}" at [${errPath}]: ${message}`,
+        { cause: err },
       );
     }
   }

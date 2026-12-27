@@ -1,4 +1,3 @@
-/* eslint-env jest */
 import gql from 'graphql-tag';
 import DataSet from '../src/network/DataSet';
 import QueryCache from '../src/network/QueryCache';

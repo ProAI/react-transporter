@@ -2,7 +2,6 @@ import React, { createElement } from 'react';
 import TransporterContext from '../TransporterContext';
 import getErrorProps from './getErrorProps';
 
-/* eslint-disable react/prop-types */
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -33,7 +32,6 @@ class ErrorBoundary extends React.Component {
     return children;
   }
 }
-/* eslint-enable */
 
 ErrorBoundary.contextType = TransporterContext;
 

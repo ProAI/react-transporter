@@ -36,7 +36,6 @@ const mergeValue = (key, left, right) => {
     right !== null &&
     typeof left !== typeof right
   ) {
-    // eslint-disable-next-line no-console
     console.warn(
       `Key ${key} had value "${left}" and was updated with value of different type "${right}".`,
     );
@@ -60,7 +59,6 @@ const mergeValue = (key, left, right) => {
   return right;
 };
 
-/* eslint-disable arrow-body-style */
 export default class DataSet {
   roots;
 

@@ -8,12 +8,14 @@ import getErrorProps from './getErrorProps';
 export default function createContainerHandler(componentResolver, options) {
   const resolveData = options.data || (() => undefined);
 
-  /* eslint-disable react/prop-types */
   function ContainerHandler(props) {
     const async = useRef(false);
     const { client, store } = useContext(TransporterContext);
 
-    useSyncExternalStore(store.subscribe, store.getSnapshot, () => null);
+    // The server snapshot is the same as the client snapshot. With a different one,
+    // React re-renders synchronously right after hydration, and a Suspense
+    // boundary below that is still hydrating switches to its fallback.
+    useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 
     try {
       const [resolvedProps, Component] = options.syncMode
@@ -30,9 +32,10 @@ export default function createContainerHandler(componentResolver, options) {
       return createElement(Component, resolvedProps);
     } catch (rawError) {
       // A query that does not run on the server: render the loading component,
-      // so that the query will be loaded on the client.
-      if (isServer && rawError instanceof QuerySkippedError) {
-        if (client.onSkip) {
+      // so that the query will be loaded on the client. The client does the
+      // same during hydration, until the query has loaded.
+      if (rawError instanceof QuerySkippedError) {
+        if (isServer && client.onSkip) {
           client.onSkip({ query: rawError.queryName, container: options.name });
         }
 
@@ -81,7 +84,6 @@ export default function createContainerHandler(componentResolver, options) {
       );
     }
   }
-  /* eslint-enable */
 
   return ContainerHandler;
 }

@@ -3,8 +3,8 @@ import MutationRequest from './network/MutationRequest';
 import Store from './Store';
 import getQueryName from './getQueryName';
 import getRequestKey from './getRequestKey';
+import { isServer } from './constants';
 
-/* eslint-disable arrow-body-style */
 export default class Transporter {
   request;
 
@@ -27,6 +27,9 @@ export default class Transporter {
   // Requests started by run() that no store has taken over yet, by request key
   // (see getRequestKey()).
   preloaded;
+
+  // Keys of the queries that have not run on the server (see ssr option).
+  skippedKeys = new Set();
 
   constructor({
     request,
@@ -90,7 +93,8 @@ export default class Transporter {
         this.preloaded.set(key, request);
       }
 
-      if (request.skipped || !request.resource.promise) {
+      // A query that does not run on the server never resolves there.
+      if ((isServer && request.skipped) || !request.resource.promise) {
         return null;
       }
 
@@ -157,9 +161,14 @@ export default class Transporter {
   };
 
   // Extracts the loaded data by request key, to pass it as cache to the
-  // client (hydration).
+  // client (hydration). Queries that have not run on the server are null, so
+  // that the client renders them as the server did during hydration.
   extract = () => {
     const data = {};
+
+    this.skippedKeys.forEach((key) => {
+      data[key] = null;
+    });
 
     this.queries.forEach((query) => {
       data[query.key] = query.cache.data.extract();
@@ -168,4 +177,3 @@ export default class Transporter {
     return data;
   };
 }
-/* eslint-enable */

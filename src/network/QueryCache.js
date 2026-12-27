@@ -1,7 +1,6 @@
 import buildGraphDataSet from './buildGraphDataSet';
 import buildDataSet from './buildDataSet';
 
-/* eslint-disable arrow-body-style */
 export default class QueryCache {
   request;
 
@@ -96,4 +95,3 @@ export default class QueryCache {
     this.dirty = false;
   };
 }
-/* eslint-enable */

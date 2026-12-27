@@ -1,4 +1,3 @@
-/* eslint-env jest */
 import createHttpClient from '../src/createHttpClient';
 import HttpError from '../src/errors/HttpError';
 

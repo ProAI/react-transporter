@@ -1,4 +1,3 @@
-/* eslint-env jest */
 import DataSet from '../src/network/DataSet';
 
 const post = (values) => ({ entities: { Post: { 1: values } } });

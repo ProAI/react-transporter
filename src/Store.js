@@ -1,6 +1,7 @@
 import GraphDataSet from './network/GraphDataSet';
 import getQueryName from './getQueryName';
 import { TYPENAME, ID } from './constants';
+import QuerySkippedError from './errors/QuerySkippedError';
 
 export default class Store {
   parentStore;
@@ -14,6 +15,10 @@ export default class Store {
   requests;
 
   graphDataByRequest;
+
+  // Requests that the store could not select, because the server has skipped
+  // them. The store updates when they have loaded.
+  skippedRequests = new Set();
 
   listeners = [];
 
@@ -104,7 +109,15 @@ export default class Store {
     const request = this.getRequest(name);
 
     // Check if request has loaded
-    request.read();
+    try {
+      request.read();
+    } catch (err) {
+      if (err instanceof QuerySkippedError) {
+        this.skippedRequests.add(request);
+      }
+
+      throw err;
+    }
 
     const queryData = request.cache.graphData.getQuery();
 
@@ -203,6 +216,8 @@ export default class Store {
       child.refresh();
     });
 
+    this.updateSkipped();
+
     // Check if a selector has been updated. If so, the store node should
     // update and the listeneres should be called.
     this.graphDataByRequest.forEach((graphData, request) => {
@@ -243,6 +258,7 @@ export default class Store {
 
     this.requests = new Map();
     this.graphDataByRequest = new Map();
+    this.skippedRequests = new Set();
 
     this.children.forEach((child) => {
       child.reset(false);
@@ -251,6 +267,16 @@ export default class Store {
     if (root) {
       this.update();
     }
+  };
+
+  // Updates if a request that the server has skipped has loaded.
+  updateSkipped = () => {
+    this.skippedRequests.forEach((request) => {
+      if (!request.skipped) {
+        this.skippedRequests.delete(request);
+        this.update();
+      }
+    });
   };
 
   update = () => {
@@ -272,6 +298,10 @@ export default class Store {
     this.requests.forEach((request) => {
       request.mount(this);
     });
+
+    // A request that the server has skipped can load before the store mounts,
+    // when no refresh reaches the store yet.
+    this.updateSkipped();
   };
 
   unmount = () => {

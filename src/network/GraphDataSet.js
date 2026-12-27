@@ -1,6 +1,5 @@
 const getFragmentKey = (name, type, id) => `${name}.${type}.${id}`;
 
-/* eslint-disable arrow-body-style */
 export default class GraphDataSet {
   query = null;
 
@@ -46,4 +45,3 @@ export default class GraphDataSet {
     return changed;
   };
 }
-/* eslint-enable */

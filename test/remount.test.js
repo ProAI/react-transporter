@@ -1,4 +1,3 @@
-/* eslint-env jest */
 import gql from 'graphql-tag';
 import Transporter from '../src/Transporter';
 import preload from '../src/preload';

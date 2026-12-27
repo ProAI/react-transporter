@@ -1,10 +1,10 @@
-/* eslint-env jest */
 import gql from 'graphql-tag';
 import Transporter from '../src/Transporter';
 import DataSet from '../src/network/DataSet';
 import getRequestKey from '../src/getRequestKey';
 import key from '../src/key';
 import preload from '../src/preload';
+import QuerySkippedError from '../src/errors/QuerySkippedError';
 
 // Run as on the client.
 jest.mock('../src/constants', () => ({
@@ -407,5 +407,92 @@ describe('run()', () => {
       post: post('2'),
     });
     expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('queries that the server has skipped', () => {
+  const skippedCache = () => ({
+    cache: { [getRequestKey('PostQuery', { id: '1' })]: null },
+  });
+
+  it('renders them as skipped until they have loaded', async () => {
+    const { client, request } = createClient(skippedCache());
+
+    const parent = createStore(client, POST_QUERY, {
+      variables: { id: '1' },
+    });
+    const child = client.createStore(parent.store);
+    const listener = jest.fn();
+    child.subscribe(listener);
+
+    // The request runs, but it is read as on the server.
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(() => child.select('PostQuery')).toThrow(QuerySkippedError);
+    expect(() => child.waitForAll()).not.toThrow();
+
+    parent.store.mount();
+    child.mount();
+    await flush();
+
+    // The store that could not select it updates.
+    expect(listener).toHaveBeenCalled();
+    expect(child.select('PostQuery')).toEqual({ post: post('1') });
+  });
+
+  it('updates a store that mounts after they have loaded', async () => {
+    const { client } = createClient(skippedCache());
+
+    const parent = createStore(client, POST_QUERY, {
+      variables: { id: '1' },
+    });
+    const child = client.createStore(parent.store);
+    const listener = jest.fn();
+    child.subscribe(listener);
+
+    expect(() => child.select('PostQuery')).toThrow(QuerySkippedError);
+
+    await flush();
+    expect(listener).not.toHaveBeenCalled();
+
+    parent.store.mount();
+    child.mount();
+
+    expect(listener).toHaveBeenCalled();
+    expect(child.select('PostQuery')).toEqual({ post: post('1') });
+  });
+
+  it('renders the error of a request that fails', async () => {
+    const { client, request } = createClient(skippedCache());
+    request.mockImplementationOnce(() => Promise.reject(new Error('Failed')));
+
+    const parent = createStore(client, POST_QUERY, {
+      variables: { id: '1' },
+    });
+    const child = client.createStore(parent.store);
+    const listener = jest.fn();
+    child.subscribe(listener);
+
+    expect(() => child.select('PostQuery')).toThrow(QuerySkippedError);
+
+    parent.store.mount();
+    child.mount();
+    await flush();
+
+    expect(listener).toHaveBeenCalled();
+    expect(() => child.select('PostQuery')).toThrow('Failed');
+  });
+
+  it('runs requests that start after they have loaded as usual', async () => {
+    const { client } = createClient(skippedCache());
+
+    const a = createStore(client, POST_QUERY, { variables: { id: '1' } });
+    a.store.mount();
+    await flush();
+
+    a.store.unmount();
+
+    const b = createStore(client, POST_QUERY, { variables: { id: '1' } });
+
+    expect(b.request.skipped).toBe(false);
   });
 });

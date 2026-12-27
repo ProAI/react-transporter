@@ -2,13 +2,11 @@ import Link from './Link';
 import { TYPENAME, ID } from './constants';
 
 const transformEntitiesToLinks = (value) => {
-  // eslint-disable-next-line no-use-before-define
   if (value instanceof Collection || value instanceof Link) {
     return value;
   }
 
   if (Array.isArray(value)) {
-    // eslint-disable-next-line no-use-before-define
     return new Collection(value);
   }
 
