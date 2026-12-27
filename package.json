@@ -22,7 +22,7 @@
     "prepare": "husky",
     "test": "jest",
     "typecheck": "tsc -p .",
-    "prepublishOnly": "packsy validate && packsy build"
+    "prepublishOnly": "packsy validate && npm test && packsy build"
   },
   "files": [
     "dist"
@@ -34,7 +34,7 @@
     "graphql": "17.1.0",
     "graphql-tag": "2.13.0",
     "jest": "30.5.2",
-    "packsy": "0.3.0",
+    "packsy": "0.3.1",
     "react": "19.3.1",
     "typescript": "6.0.3"
   },
