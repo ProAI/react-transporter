@@ -17,6 +17,10 @@ export default class MutationRequest {
   // Set when the mutation has finished.
   cache?: MutationCache;
 
+  // Resolves when the queries have been updated with the result. Rejects if
+  // that fails, but not if the mutation itself fails.
+  settled: Promise<void>;
+
   constructor(
     client: Transporter,
     ast: TypedDocumentNode,
@@ -25,59 +29,44 @@ export default class MutationRequest {
     this.ast = ast;
     this.options = options;
 
-    const optimisticData = applyUpdater(
-      client,
-      options.optimisticUpdater,
-      new DataSet(),
-    );
-
-    client.queries.forEach((query) => {
-      query.cache!.addUpdate(optimisticData, true);
-    });
-    client.refresh();
+    const optimisticUpdate = options.optimisticUpdater
+      ? client.addOptimisticUpdate(options.optimisticUpdater)
+      : null;
 
     this.resource = new Resource(() =>
       createRequest(client, ast, options.variables),
     );
 
     // Handle fulfilled and rejected promise
-    this.resource.promise.then(
+    this.settled = this.resource.promise.then(
       (res) => {
-        const data = new DataSet(res.data);
+        client.settle(optimisticUpdate, () => {
+          const data = new DataSet(res.data);
 
-        // Create cache
-        this.cache = new MutationCache(this, data);
+          // Create cache
+          this.cache = new MutationCache(this, data);
 
-        // Remove optimistic update
-        if (optimisticData) {
-          client.queries.forEach((query) => {
-            query.cache!.removeUpdate(optimisticData);
-          });
-        }
+          // Do not add roots to store.
+          const createUpdate = () =>
+            new DataSet({ entities: res.data.entities });
 
-        // Apply update
-        const updatedData = applyUpdater(
-          client,
-          options.updater,
-          new DataSet({ entities: res.data.entities }), // Do not add roots to store.
-          this.cache,
-        );
+          let update = createUpdate();
 
-        // Set result in client
-        client.queries.forEach((query) => {
-          query.cache!.addUpdate(updatedData);
+          try {
+            update = applyUpdater(
+              client,
+              options.updater,
+              createUpdate(),
+              this.cache,
+            );
+          } finally {
+            // If the updater throws, the response is applied without it.
+            client.addUpdate(update);
+          }
         });
-
-        client.refresh();
       },
       () => {
-        // Reset optimistic update in client
-        if (optimisticData) {
-          client.queries.forEach((query) => {
-            query.cache!.removeUpdate(optimisticData);
-          });
-          client.refresh();
-        }
+        client.settle(optimisticUpdate);
       },
     );
   }

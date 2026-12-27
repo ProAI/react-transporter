@@ -206,7 +206,9 @@ export type RequestOptions<Data extends RequestData = any> = {
   // Only for queries: refetches while the component is mounted.
   refetchInterval?: number;
   refetchIntervalInBackground?: boolean;
-  // Only for mutations.
+  // Only for mutations. The optimistic updater can run several times: it runs
+  // again if another mutation finishes first, so it should have no side effects.
+  // The updater runs once and does not see optimistic updates.
   optimisticUpdater?: (store: WriteStore) => void;
   updater?: (store: WriteStore, data: Data) => void;
 };

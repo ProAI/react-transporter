@@ -72,23 +72,31 @@ const handleSelectionSet = (
       );
     }
 
-    // Include inline fragment if type condition is fullfilled.
+    // Include inline fragment if there is no type condition or if it is
+    // fullfilled.
     if (
       selection.kind === 'InlineFragment' &&
-      selection.typeCondition!.name.value === value[TYPENAME]
+      (!selection.typeCondition ||
+        selection.typeCondition.name.value === value[TYPENAME])
     ) {
       try {
         Object.assign(
           result,
-          handleSelectionSet(selection.selectionSet, value, context, path),
+          handleSelectionSet(
+            selection.selectionSet,
+            value,
+            context,
+            path,
+            ignoreArgs,
+          ),
         );
       } catch (err) {
-        if (!(err instanceof ValueError)) {
+        if (!(err instanceof ValueError) || !selection.typeCondition) {
           throw err;
         }
 
         throw new Error(
-          `Inline fragment "${selection.typeCondition!.name.value}" has an undefined value and has been skipped.`,
+          `Inline fragment "${selection.typeCondition.name.value}" has an undefined value and has been skipped.`,
           { cause: err },
         );
       }

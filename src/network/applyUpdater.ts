@@ -13,14 +13,6 @@ const get = (client: Transporter, type: string, id: Id): Values | null => {
     const data = query.cache!.data.get(type, id);
 
     if (data) {
-      if (
-        query.cache!.updates.some((u) => u.optimistic && u.data.get(type, id))
-      ) {
-        throw new Error(
-          `Cannot perform update on optimistically updated record. [${type}.${id}]`,
-        );
-      }
-
       value = { ...value, ...data };
     }
   });

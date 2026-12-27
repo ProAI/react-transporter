@@ -66,4 +66,31 @@ describe('DataSet', () => {
     expect(data.intersectWith({ roots: { post: null } })).toBe(true);
     expect(data.intersectWith({ roots: { user: null } })).toBe(false);
   });
+
+  it('adds an entity again after it has been deleted', () => {
+    const data = new DataSet(post({ title: 'Hello', likes: 1 }));
+
+    data.add(post(null));
+    data.add(post({ title: 'Again' }));
+
+    // The values from before are gone.
+    expect(data.get('Post', '1')).toEqual({
+      __typename: 'Post',
+      id: '1',
+      title: 'Again',
+    });
+  });
+
+  it('intersects with new values of a deleted entity', () => {
+    const data = new DataSet(post(null));
+
+    expect(data.intersectWith(post({ title: 'Again' }))).toBe(true);
+    expect(data.intersectWith(post(null))).toBe(false);
+  });
+
+  it('throws if an entity that it has is deleted', () => {
+    const data = new DataSet(post({ title: 'Hello' }));
+
+    expect(() => data.intersectWith(post(null))).toThrow('still in use');
+  });
 });

@@ -12,8 +12,13 @@ const intersect = (
     );
   }
 
+  // The entity has been deleted, but is there again with the new values.
+  if (left === null) {
+    return true;
+  }
+
   return Object.keys(right).some(
-    (key) => left![key] !== undefined && condition(key),
+    (key) => left[key] !== undefined && condition(key),
   );
 };
 
@@ -104,9 +109,17 @@ export default class DataSet {
     return (
       intersect(this.roots, roots) ||
       intersect(this.entities, entities, (type) =>
-        intersect(this.entities[type], entities![type], (id) =>
-          intersect(this.entities[type][id], entities![type][id]),
-        ),
+        intersect(this.entities[type], entities![type], (id) => {
+          const left = this.entities[type][id];
+          const right = entities![type][id];
+
+          // Deleting an entity that is already deleted changes nothing.
+          if (left === null && right === null) {
+            return false;
+          }
+
+          return intersect(left, right);
+        }),
       )
     );
   };
@@ -125,10 +138,15 @@ export default class DataSet {
           return null;
         }
 
+        // Entity that has been deleted before
+        if (left === null) {
+          return right;
+        }
+
         const result: Values = { ...left };
 
         Object.keys(right).forEach((key) => {
-          result[key] = mergeValue(key, left![key], right[key]);
+          result[key] = mergeValue(key, left[key], right[key]);
         });
 
         return result;

@@ -1,5 +1,7 @@
 import QueryRequest from './network/QueryRequest';
 import MutationRequest from './network/MutationRequest';
+import DataSet from './network/DataSet';
+import applyUpdater from './network/applyUpdater';
 import Store from './Store';
 import getQueryName from './getQueryName';
 import getRequestKey from './getRequestKey';
@@ -12,6 +14,10 @@ import type {
   TransporterConfig,
   TypedDocumentNode,
 } from './types';
+
+type OptimisticUpdater = NonNullable<RequestOptions['optimisticUpdater']>;
+
+export type OptimisticUpdate = { updater: OptimisticUpdater; data: DataSet };
 
 export default class Transporter {
   request: TransporterConfig['request'];
@@ -35,6 +41,10 @@ export default class Transporter {
   // Requests started by run() that no store has taken over yet, by request key
   // (see getRequestKey()).
   preloaded: Map<string, QueryRequest>;
+
+  // Optimistic updates of the mutations that are running, in the order in which
+  // they have started.
+  optimisticUpdates: OptimisticUpdate[] = [];
 
   // Keys of the queries that have not run on the server (see ssr option).
   skippedKeys = new Set<string>();
@@ -158,14 +168,99 @@ export default class Transporter {
     return new MutationRequest(this, ast, options);
   };
 
-  refresh = () => {
-    this.rootStore.refresh();
+  // Throws the first error after all stores have been updated.
+  refresh = (errors: unknown[] = []) => {
+    this.rootStore.refresh(errors);
+
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+  };
+
+  // Adds an update to all queries. A query that cannot be updated, e.g. because
+  // it still uses a deleted entity, does not prevent the update of the others.
+  addUpdate = (data: DataSet, optimistic?: boolean) => {
+    const errors: unknown[] = [];
+
+    this.queries.forEach((query) => {
+      try {
+        query.cache!.addUpdate(data, optimistic);
+      } catch (err) {
+        errors.push(err);
+      }
+    });
+
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+  };
+
+  // Shows the optimistic update of a mutation until it is settled.
+  addOptimisticUpdate = (updater: OptimisticUpdater): OptimisticUpdate => {
+    const update = {
+      updater,
+      data: applyUpdater(this, updater, new DataSet()),
+    };
+
+    this.optimisticUpdates.push(update);
+
+    try {
+      this.addUpdate(update.data, true);
+      this.refresh();
+    } catch (err) {
+      // The mutation does not run, so nothing else would undo the update.
+      this.settle(update);
+
+      throw err;
+    }
+
+    return update;
+  };
+
+  // Ends the optimistic update of a mutation and applies its result, if there
+  // is one. The result is applied without any optimistic updates, so that it is
+  // only based on confirmed data. The optimistic updaters of the mutations that
+  // are still running run again after that, based on the new data.
+  settle = (settled: OptimisticUpdate | null, applyResult?: () => void) => {
+    const errors: unknown[] = [];
+
+    const attempt = (callback: () => void) => {
+      try {
+        callback();
+      } catch (err) {
+        errors.push(err);
+      }
+    };
+
+    this.optimisticUpdates.forEach(({ data }) => {
+      this.queries.forEach((query) => {
+        query.cache!.removeUpdate(data);
+      });
+    });
+
+    this.optimisticUpdates = this.optimisticUpdates.filter(
+      (update) => update !== settled,
+    );
+
+    if (applyResult) {
+      attempt(applyResult);
+    }
+
+    this.optimisticUpdates.forEach((update) => {
+      attempt(() => {
+        update.data = applyUpdater(this, update.updater, new DataSet());
+        this.addUpdate(update.data, true);
+      });
+    });
+
+    this.refresh(errors);
   };
 
   reset = () => {
     this.rootStore.reset();
     this.queries = new Set();
     this.preloaded = new Map();
+    this.optimisticUpdates = [];
   };
 
   // Extracts the loaded data by request key, to pass it as cache to the

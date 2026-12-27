@@ -221,14 +221,20 @@ export default class Store implements StoreNode {
 
   getSnapshot = () => this.marker;
 
-  refresh = () => {
+  // Collects the errors of requests that cannot be updated, so that the other
+  // requests and stores are still updated.
+  refresh = (errors: unknown[]) => {
     this.requests.forEach((request) => {
-      request.sync();
+      try {
+        request.sync();
+      } catch (err) {
+        errors.push(err);
+      }
     });
 
     // Traverse tree to update all child stores.
     this.children.forEach((child) => {
-      child.refresh();
+      child.refresh(errors);
     });
 
     this.updateSkipped();

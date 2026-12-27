@@ -91,6 +91,10 @@ export default class QueryCache implements RequestCache {
       return;
     }
 
+    // If the update fails, the query keeps its current data until the next
+    // update, so that it does not fail on every refresh.
+    this.dirty = false;
+
     // (Re-)build data of selectors
     this.graphData = buildGraphDataSet(this);
 
@@ -101,7 +105,5 @@ export default class QueryCache implements RequestCache {
       this.data = this.original;
       this.updates = [];
     }
-
-    this.dirty = false;
   };
 }
