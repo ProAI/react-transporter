@@ -15,24 +15,28 @@
   },
   "main": "dist/react-transporter.cjs.js",
   "module": "dist/react-transporter.esm.js",
+  "types": "dist/types/index.d.ts",
   "scripts": {
     "build": "packsy build",
     "dev": "packsy dev",
     "prepare": "husky",
     "test": "jest",
+    "typecheck": "tsc -p .",
     "prepublishOnly": "packsy validate && packsy build"
   },
   "files": [
     "dist"
   ],
   "devDependencies": {
+    "@types/react": "19.3.4",
     "babel-jest": "30.5.2",
     "eslint": "10.17.0",
     "graphql": "17.1.0",
     "graphql-tag": "2.13.0",
     "jest": "30.5.2",
     "packsy": "0.3.0",
-    "react": "19.3.1"
+    "react": "19.3.1",
+    "typescript": "6.0.3"
   },
   "peerDependencies": {
     "graphql": ">=14",
@@ -52,7 +56,7 @@
       "<rootDir>/test"
     ],
     "transform": {
-      "\\.js$": [
+      "\\.[jt]sx?$": [
         "babel-jest",
         {
           "configFile": false,
@@ -66,7 +70,13 @@
                 }
               }
             ],
-            "@babel/preset-react"
+            "@babel/preset-react",
+            [
+              "@babel/preset-typescript",
+              {
+                "allowDeclareFields": true
+              }
+            ]
           ]
         }
       ]
