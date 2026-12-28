@@ -59,7 +59,7 @@ export default function createContainer<LoadedComponentProps, Props = {}>(
 
     const value = useMemo(
       () => ({ client, store: storeRef.current! }),
-      [client, storeRef.current],
+      [client],
     );
 
     const handler = <ContainerHandler {...props} />;
