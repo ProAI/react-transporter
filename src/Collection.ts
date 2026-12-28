@@ -1,4 +1,6 @@
 import Link from './Link';
+import isDate from './isDate';
+import stringify from './stringify';
 import { TYPENAME, ID } from './constants';
 import type { Entity, EntityInstance, StoredEntity } from './types';
 
@@ -20,6 +22,11 @@ const transformEntitiesToLinks = (value: any): any => {
     return value;
   }
 
+  // Dates are stored as strings.
+  if (isDate(value)) {
+    return value.toISOString();
+  }
+
   if (ID in value && TYPENAME in value) {
     return new Link(value);
   }
@@ -39,8 +46,13 @@ const convertToLinks = (values: any): any[] => {
   return items.map(transformEntitiesToLinks);
 };
 
-const removeDuplicateLinks = (currentRefs: any[], items: any[]) =>
-  currentRefs.filter((refLink) => !items.some((link) => refLink.equals(link)));
+// Links are the same if they have the same typename and id. Everything else,
+// e.g. an entity without an id, is the same if all of its values are.
+const removeItems = (currentItems: any[], items: any[]) => {
+  const keys = new Set(items.map(stringify));
+
+  return currentItems.filter((item) => !keys.has(stringify(item)));
+};
 
 export default class Collection<Type extends Entity = Entity> {
   private items: any[];
@@ -70,25 +82,24 @@ export default class Collection<Type extends Entity = Entity> {
 
   syncPrepend(values: Instances<Type>) {
     const items = convertToLinks(values);
-    const filteredLinks = removeDuplicateLinks(this.items, items);
 
-    this.items = [...items, ...filteredLinks];
+    this.items = [...items, ...removeItems(this.items, items)];
 
     return this;
   }
 
   syncAppend(values: Instances<Type>) {
     const items = convertToLinks(values);
-    const filteredLinks = removeDuplicateLinks(this.items, items);
 
-    this.items = [...filteredLinks, ...items];
+    this.items = [...removeItems(this.items, items), ...items];
 
     return this;
   }
 
   detach(values: Instances<Type>) {
     const items = convertToLinks(values);
-    this.items = removeDuplicateLinks(this.items, items);
+
+    this.items = removeItems(this.items, items);
 
     return this;
   }

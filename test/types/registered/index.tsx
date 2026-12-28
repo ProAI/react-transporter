@@ -1,6 +1,7 @@
 // Type tests for an app that has registered its schema. They are only type
 // checked: @ts-expect-error fails if the line has no error.
 import React from 'react';
+import type { DocumentNode } from 'graphql';
 import {
   Collection,
   Link,
@@ -9,6 +10,7 @@ import {
   createNode,
   preload,
   ref,
+  useDispatcher,
   useMutation,
   useQuery,
   type TypedDocumentNode,
@@ -56,6 +58,11 @@ declare function expectType<Expected>(): <Actual>(
 
 declare const USER_QUERY: TypedDocumentNode<{ user: User }>;
 declare const SAVE_USER: TypedDocumentNode<{ save: User }>;
+// GraphQL Code Generator only adds the selected fields, by their alias.
+type PartialUser = { __typename: 'User'; id: string; name: string };
+declare const PARTIAL_QUERY: TypedDocumentNode<{ me: PartialUser }>;
+declare const PARTIAL_MUTATION: TypedDocumentNode<{ save: PartialUser }>;
+declare const UNTYPED_QUERY: DocumentNode;
 declare const store: WriteStore;
 declare const user: User;
 declare const post: Post;
@@ -102,6 +109,41 @@ createNode({
     user: node.selectFragment('UserFragment', props.user),
   }),
 });
+
+// Documents that select some fields only
+// -----------------------------------------------------------------------------
+
+createContainer({
+  component: View,
+  data: (node) => {
+    const data = node.load(PARTIAL_QUERY);
+
+    expectType<{ me: PartialUser }>()(data);
+    expectType<{ me: PartialUser }>()(node.read(preload(PARTIAL_QUERY)));
+    // @ts-expect-error field is not selected
+    data.me.posts;
+
+    // A document without types has the registered root type.
+    expectType<User | undefined>()(node.load(UNTYPED_QUERY).user);
+
+    return { user };
+  },
+});
+
+export function usePartialTest() {
+  const [dispatch] = useDispatcher();
+
+  const mutation = useMutation(PARTIAL_MUTATION, {
+    updater: (_, data) => {
+      expectType<PartialUser>()(data.save);
+    },
+  });
+
+  expectType<Promise<{ save: PartialUser }>>()(mutation.dispatch());
+  expectType<Promise<{ me: PartialUser }>>()(dispatch(PARTIAL_QUERY));
+
+  return useQuery(PARTIAL_QUERY);
+}
 
 // Hooks
 // -----------------------------------------------------------------------------

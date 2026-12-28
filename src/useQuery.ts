@@ -1,5 +1,6 @@
 import useDispatcher from './useDispatcher';
 import type {
+  DocumentData,
   QueryRequestData,
   RequestDispatch,
   RequestOptions,
@@ -7,7 +8,7 @@ import type {
   TypedDocumentNode,
 } from './types';
 
-export default function useQuery<Data extends QueryRequestData>(
+export default function useQuery<Data extends DocumentData = QueryRequestData>(
   query: TypedDocumentNode<Data>,
   options?: RequestOptions<Data>,
 ): RequestState & { dispatch: RequestDispatch<Data> } {

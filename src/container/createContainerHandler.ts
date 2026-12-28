@@ -51,9 +51,11 @@ export default function createContainerHandler(
         return options.loading && createElement(options.loading, props);
       }
 
-      const error = client.formatContainerError
-        ? client.formatContainerError(rawError)
-        : rawError;
+      // A promise is not an error, but a suspense resource.
+      const error =
+        client.formatContainerError && !(rawError instanceof Promise)
+          ? client.formatContainerError(rawError)
+          : rawError;
 
       // If not on the server, errors will be handled by the error boundary.
       if (!isServer) {

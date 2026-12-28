@@ -1,5 +1,6 @@
-const getValue = (value: any): string | null | undefined => {
-  if (value === null) {
+const getValue = (value: any): string | null => {
+  // An argument whose variable is missing is undefined.
+  if (value === null || value === undefined) {
     return null;
   }
 

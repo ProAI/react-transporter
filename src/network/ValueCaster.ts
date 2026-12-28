@@ -1,5 +1,6 @@
 import Link from '../Link';
 import Collection from '../Collection';
+import isDate from '../isDate';
 import { REF_KEY, TYPENAME, ID } from '../constants';
 
 // Native format:
@@ -9,9 +10,6 @@ import { REF_KEY, TYPENAME, ID } from '../constants';
 // - Uses Collection instances instead of arrays
 // - Uses Link instances instead of { ref: [typename, id] } refs
 // - Also allows { __typename, id, ... } objects as refs
-
-const isDate = (v: unknown): v is Date =>
-  Object.prototype.toString.call(v) === '[object Date]';
 
 export default class ValueCaster {
   static fromNative(value: any): any {

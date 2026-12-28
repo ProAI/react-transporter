@@ -44,6 +44,7 @@ export type {
   ContainerConfig,
   ContainerErrorProps,
   Dispatch,
+  DocumentData,
   Entity,
   EntityId,
   EntityInstance,

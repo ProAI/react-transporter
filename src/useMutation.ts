@@ -1,5 +1,6 @@
 import useDispatcher from './useDispatcher';
 import type {
+  DocumentData,
   MutationRequestData,
   RequestDispatch,
   RequestOptions,
@@ -7,7 +8,9 @@ import type {
   TypedDocumentNode,
 } from './types';
 
-export default function useMutation<Data extends MutationRequestData>(
+export default function useMutation<
+  Data extends DocumentData = MutationRequestData,
+>(
   mutation: TypedDocumentNode<Data>,
   options?: RequestOptions<Data>,
 ): RequestState & { dispatch: RequestDispatch<Data> } {

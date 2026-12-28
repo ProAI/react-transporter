@@ -44,15 +44,17 @@ export default function createNode<LoadedComponentProps, Props = {}>(
   const resolveData = options.data || (() => undefined as any);
 
   function ContainerNode(props: Props) {
-    const { client, store } = useContext(TransporterContext)!;
+    const context = useContext(TransporterContext);
 
-    const isWrappedInContainer = !!store.parentStore!.parentStore;
-
-    if (!isWrappedInContainer) {
+    // The store of a container has a parent, the root store of the provider has
+    // none.
+    if (!context?.store.parentStore) {
       throw new Error(
         'React Transporter Node: A node must be wrapped in a container.',
       );
     }
+
+    const { client, store } = context;
 
     try {
       return createElement<any>(
@@ -60,18 +62,16 @@ export default function createNode<LoadedComponentProps, Props = {}>(
         resolveData(new NodeStore(store), props),
       );
     } catch (rawError) {
-      const error = client.formatContainerError
-        ? client.formatContainerError(rawError)
-        : rawError;
-
-      if (error instanceof Promise) {
+      if (rawError instanceof Promise) {
         throw new Error(
           'React Transporter Node: Query requested before loaded. Wrap node into another container.',
           { cause: rawError },
         );
       }
 
-      throw error;
+      throw client.formatContainerError
+        ? client.formatContainerError(rawError)
+        : rawError;
     }
   }
 

@@ -1,6 +1,8 @@
 import type {
   FieldNode,
   FragmentDefinitionNode,
+  OperationDefinitionNode,
+  SelectionNode,
   SelectionSetNode,
 } from 'graphql';
 import { valueFromASTUntyped } from 'graphql/utilities/valueFromASTUntyped';
@@ -24,13 +26,77 @@ type Handlers = {
   keyWithArgs?: boolean;
 };
 
-type Context = Handlers & { cache: RequestCache };
+type Context = Handlers & {
+  cache: RequestCache;
+  // The variables of the request, including the defaults of the operation.
+  variables: Values;
+};
 
-const getKey = (
-  field: FieldNode,
-  variables: Values | undefined,
-  ignoreArgs: boolean,
+const getVariables = (
+  { variableDefinitions = [] }: OperationDefinitionNode,
+  variables: Values = {},
 ) => {
+  const result = { ...variables };
+
+  variableDefinitions.forEach(({ variable, defaultValue }) => {
+    const name = variable.name.value;
+
+    if (defaultValue && result[name] === undefined) {
+      result[name] = valueFromASTUntyped(defaultValue);
+    }
+  });
+
+  return result;
+};
+
+// Whether a selection is part of the response (see @include and @skip).
+const isIncluded = ({ directives = [] }: SelectionNode, variables: Values) =>
+  directives.every((directive) => {
+    const name = directive.name.value;
+
+    if (name !== 'include' && name !== 'skip') {
+      return true;
+    }
+
+    const condition = directive.arguments?.find(
+      (arg) => arg.name.value === 'if',
+    );
+    const value = condition && valueFromASTUntyped(condition.value, variables);
+
+    return name === 'include' ? !!value : !value;
+  });
+
+const isObject = (value: any) => value !== null && typeof value === 'object';
+
+// The same field can be selected several times with different subfields, e.g.
+// with aliases or in fragments, so the subfields are merged.
+const mergeResults = (left: any, right: any): any => {
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return right.map((value, k) => mergeResults(left[k], value));
+  }
+
+  if (
+    !isObject(left) ||
+    !isObject(right) ||
+    Array.isArray(left) ||
+    Array.isArray(right)
+  ) {
+    return right;
+  }
+
+  return assignResults({ ...left }, right);
+};
+
+const assignResults = (result: Values, values: Values): Values => {
+  Object.keys(values).forEach((key) => {
+    result[key] =
+      key in result ? mergeResults(result[key], values[key]) : values[key];
+  });
+
+  return result;
+};
+
+const getKey = (field: FieldNode, variables: Values, ignoreArgs: boolean) => {
   const name = field.name.value;
 
   if (!field.arguments?.length || ignoreArgs) {
@@ -53,23 +119,29 @@ const handleSelectionSet = (
   path: Path = [],
   ignoreArgs = false,
 ): Values => {
-  const { cache, handleFragment, keyWithArgs } = context;
-  const { ast, options } = cache.request;
+  const { cache, variables, handleFragment, keyWithArgs } = context;
+  const { ast } = cache.request;
 
   const result: Values = {};
 
   selectionSet.selections.forEach((selection) => {
+    if (!isIncluded(selection, variables)) {
+      return;
+    }
+
     if (selection.kind === 'Field') {
-      const key = getKey(selection, options.variables, ignoreArgs);
+      const key = getKey(selection, variables, ignoreArgs);
 
-      const resultKey = keyWithArgs ? key : selection.name.value;
+      const resultKey = keyWithArgs
+        ? key
+        : (selection.alias ?? selection.name).value;
 
-      result[resultKey] = buildNode(
-        selection.selectionSet,
-        value[key],
-        context,
-        [...path, resultKey],
-      );
+      assignResults(result, {
+        [resultKey]: buildNode(selection.selectionSet, value[key], context, [
+          ...path,
+          resultKey,
+        ]),
+      });
     }
 
     // Include inline fragment if there is no type condition or if it is
@@ -80,7 +152,7 @@ const handleSelectionSet = (
         selection.typeCondition.name.value === value[TYPENAME])
     ) {
       try {
-        Object.assign(
+        assignResults(
           result,
           handleSelectionSet(
             selection.selectionSet,
@@ -117,7 +189,7 @@ const handleSelectionSet = (
           context,
         );
 
-        Object.assign(
+        assignResults(
           result,
           handleFragment(
             fragmentAst.name.value,
@@ -225,15 +297,16 @@ export default function traverseAST(
   cache: RequestCache,
   { handleFragment, handleEntity, handleLink, keyWithArgs = false }: Handlers,
 ): Values {
-  const { ast } = cache.request;
+  const { ast, options } = cache.request;
 
   const queryAst = ast.definitions.find(
-    (def) => def.kind === 'OperationDefinition',
+    (def): def is OperationDefinitionNode => def.kind === 'OperationDefinition',
   )!;
   const cachedRoots = cache.data.getRoots();
 
   const context = {
     cache,
+    variables: getVariables(queryAst, options.variables),
     handleFragment,
     handleEntity,
     handleLink,

@@ -38,6 +38,11 @@ export type MutationRequestData = Partial<
 
 export type RequestData = QueryRequestData & MutationRequestData;
 
+// The data of a document. It is not limited to the registered root types,
+// because a document can select some fields of an entity only and use aliases.
+// The registered types are the default for documents without types.
+export type DocumentData = Record<string, any>;
+
 // Documents
 // -----------------------------------------------------------------------------
 
@@ -53,7 +58,7 @@ export interface TypedDocumentNode<
 }
 
 // Description of a query to load (see preload()).
-export type QueryDescription<Data extends QueryRequestData = any> = {
+export type QueryDescription<Data extends DocumentData = any> = {
   query: TypedDocumentNode<Data>;
   variables?: Variables;
 };
@@ -87,10 +92,10 @@ export type StoreNode = {
   // Adds the query to the store without waiting for it (also in sync mode), so
   // that child containers can select it.
   register: (description: QueryDescription) => void;
-  read: <Data extends QueryRequestData>(
+  read: <Data extends DocumentData = QueryRequestData>(
     description: QueryDescription<Data>,
   ) => Data;
-  load: <Data extends QueryRequestData>(
+  load: <Data extends DocumentData = QueryRequestData>(
     query: TypedDocumentNode<Data>,
     options?: QueryOptions,
   ) => Data;
@@ -209,7 +214,7 @@ export type WriteStore = {
 // Dispatcher
 // -----------------------------------------------------------------------------
 
-export type RequestOptions<Data extends RequestData = any> = {
+export type RequestOptions<Data extends DocumentData = any> = {
   variables?: Variables;
   // Only for queries: refetches while the component is mounted.
   refetchInterval?: number;
@@ -229,11 +234,11 @@ export type RequestState = {
   error: Error | null;
 };
 
-export type RequestDispatch<Data extends RequestData = any> = (
+export type RequestDispatch<Data extends DocumentData = any> = (
   dispatchOptions?: RequestOptions<Data>,
 ) => Promise<Data>;
 
-export type Dispatch = <Data extends RequestData>(
+export type Dispatch = <Data extends DocumentData = RequestData>(
   ast: TypedDocumentNode<Data>,
   options?: RequestOptions<Data>,
 ) => Promise<Data>;

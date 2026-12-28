@@ -15,7 +15,13 @@ export default function buildGraphDataSet(cache: RequestCache): GraphDataSet {
     id: Id,
     result: Values,
   ) => {
-    const cachedResult = cache.graphData?.getFragment(name, type, id);
+    const cachedFragment = cache.graphData?.getFragment(name, type, id);
+
+    const fragment = {
+      [TYPENAME]: type,
+      [ID]: id,
+      ...result,
+    };
 
     // Keep cached result if there are no changes, so that we can check graphDataByRequest against
     // the result in order to determine an update.
@@ -23,13 +29,7 @@ export default function buildGraphDataSet(cache: RequestCache): GraphDataSet {
       name,
       type,
       id,
-      isEqual(result, cachedResult)
-        ? cachedResult
-        : {
-            [TYPENAME]: type,
-            [ID]: id,
-            ...result,
-          },
+      isEqual(fragment, cachedFragment) ? cachedFragment : fragment,
     );
 
     return {};
