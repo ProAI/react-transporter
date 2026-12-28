@@ -1,9 +1,11 @@
 import Link from './Link';
 import { TYPENAME, ID } from './constants';
-import type { Entity, EntityInstance } from './types';
+import type { Entity, EntityInstance, StoredEntity } from './types';
 
-type Instances<Type extends Entity> =
-  EntityInstance<Type> | EntityInstance<Type>[];
+type Instance<Type extends Entity> =
+  EntityInstance<Type> | Link<Type> | StoredEntity<Type>;
+
+type Instances<Type extends Entity> = Instance<Type> | Instance<Type>[];
 
 const transformEntitiesToLinks = (value: any): any => {
   if (value instanceof Collection || value instanceof Link) {
@@ -91,11 +93,12 @@ export default class Collection<Type extends Entity = Entity> {
     return this;
   }
 
-  all(): Type[] {
+  // Entities with an id are links, entities without an id are objects.
+  all(): StoredEntity<Type>[] {
     return this.items;
   }
 
-  toNative() {
-    return this.all();
+  toNative(): any[] {
+    return this.items;
   }
 }

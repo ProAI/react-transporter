@@ -20,7 +20,8 @@
     "build": "packsy build",
     "dev": "packsy dev",
     "prepare": "husky",
-    "test": "jest",
+    "test": "jest && npm run test:types",
+    "test:types": "tsc -p test/types/declarations && tsc -p test/types/registered && tsc -p test/types/unregistered",
     "typecheck": "tsc -p .",
     "prepublishOnly": "packsy validate && npm test && packsy build"
   },

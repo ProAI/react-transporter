@@ -42,7 +42,7 @@ export default class ValueCaster {
     }
 
     if (value instanceof Collection) {
-      return value.toNative().map((v: any) => ValueCaster.toNative(v));
+      return value.toNative().map((v) => ValueCaster.toNative(v));
     }
 
     if (Array.isArray(value)) {

@@ -66,6 +66,7 @@ export type {
   StoreRecord,
   StoreRecordValues,
   StoreRootRecord,
+  StoredEntity,
   TransporterConfig,
   TypedDocumentNode,
   Variables,

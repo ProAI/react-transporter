@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "noUnusedLocals": false,
+    "skipLibCheck": false,
+    "paths": {
+      "react-transporter": ["../../../dist/types/index.d.ts"]
+    }
+  },
+  "include": ["."]
+}

@@ -1,0 +1,13 @@
+// Creates the declarations like packsy build, so that the tests use the types
+// that are published.
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "../../../src",
+    "outDir": "../../../dist/types"
+  },
+  "include": ["../../../src"]
+}

@@ -133,20 +133,28 @@ export type NodeConfig<LoadedComponentProps, Props = {}> = {
 
 type EntityAttributes<Type> = Omit<Type, '__typename' | 'id'>;
 
-// The current value of an attribute: Link for an entity, Collection for a list
-// of entities.
+// An entity as it is stored: a Link, if it has an id. Otherwise it is embedded,
+// so it is an object with its attributes.
+export type StoredEntity<Type> = 0 extends 1 & Type
+  ? any
+  : Type extends { id: any }
+    ? Link<Type & Entity>
+    : { [Key in keyof Type]: InputValue<Type[Key]> };
+
+// The current value of an attribute: a stored entity, or a Collection for a
+// list of entities.
 type InputCollection<V> = V extends Entity[] ? Collection<V[number]> : V;
-type InputLink<V> = V extends Entity ? Link<V> : InputCollection<V>;
+type InputLink<V> = V extends Entity ? StoredEntity<V> : InputCollection<V>;
 type InputValue<V> = V extends null
   ? InputLink<NonNullable<V>> | null
   : InputLink<V>;
 
 // The new value of an attribute.
 type OutputCollection<V> = V extends Entity[]
-  ? Collection<V[number]> | Array<Partial<V[number]>>
+  ? Collection<V[number]> | Array<Partial<V[number]> | StoredEntity<V[number]>>
   : V;
 type OutputLink<V> = V extends Entity
-  ? Link<V> | Partial<V>
+  ? Link<V> | Partial<V> | StoredEntity<V>
   : OutputCollection<V>;
 type OutputDate<V> = V extends SerializedDate ? Date | V : OutputLink<V>;
 type OutputValue<V> = V extends null
